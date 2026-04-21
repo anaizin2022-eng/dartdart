@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>大魔王欽點 3D 飛鏢射氣球</title>
+    <style>
+        :root {
+            --primary-bg: #1a1a2e; /* 深色魔王城背景 */
+            --accent-pink: #e94560; /* 魔力紅 */
+            --accent-dark-pink: #c81d49;
+            --accent-blue: #0f3460;
+            --accent-yellow: #f9a03f;
+            --text-color: #e0e0e0;
+            --panel-width: 320px;
+        }
+
+        body, html {
+            margin: 0; padding: 0; 
+            height: 100dvh; 
+            width: 100vw;
+            overflow: hidden;
+            font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
+            background-color: var(--primary-bg);
+            color: var(--text-color);
+            touch-action: none; 
+            -webkit-user-select: none; 
+            user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        #app {
+            display: flex;
+            width: 100vw;
+            height: 100dvh;
+            position: relative;
+        }
+
+        /* 手機版設定切換按鈕 */
+        #mobileUiToggle {
+            display: none;
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            z-index: 100;
+            background: rgba(26, 26, 46, 0.9);
+            border: 2px solid var(--accent-pink);
+            padding: 8px 15px;
+            border-radius: 20px;
+            color: var(--accent-pink);
+            font-weight: bold;
+            font-size: 14px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+            cursor: pointer;
+        }
+
+        /* 左側控制面板 */
+        #ui-panel {
+            width: var(--panel-width);
+            background: rgba(22, 33, 62, 0.95);
+            border-right: 4px solid var(--accent-pink);
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            box-sizing: border-box;
+            box-shadow: 5px 0 20px rgba(0,0,0,0.5);
+            z-index: 90;
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        h2 { 
+            text-align: center; 
+            color: var(--accent-pink); 
+            margin-top: 0; 
+            font-size: 24px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+        }
+
+        textarea {
+            flex: 1;
+            min-height: 100px;
+            border: 2px solid var(--accent-blue);
+            border-radius: 12px;
+            padding: 10px;
+            font-size: 14px;
+            resize: none;
+            outline: none;
+            margin-bottom: 10px;
+            background: #0f3460;
+            color: #fff;
+            font-family: inherit;
+        }
+        textarea:focus { border-color: var(--accent-pink); }
+
+        .btn {
+            background: var(--accent-pink);
+            border: none;
+            padding: 12px;
+            border-radius: 25px;
+            color: white;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-bottom: 10px;
+            box-shadow: 0 4px 0 var(--accent-dark-pink);
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+        }
+        .btn:active { transform: translateY(2px); box-shadow: 0 0px 0 var(--accent-dark-pink); }
+        
+        .btn-music { background: var(--accent-yellow); box-shadow: 0 4px 0 #d68930; color: #4a2c0f; margin-bottom: 15px;}
+        .btn-music:active { box-shadow: 0 0px 0 #d68930; }
+
+        .btn-clear { background: var(--accent-blue); box-shadow: 0 4px 0 #0a2444; }
+        .btn-clear:active { box-shadow: 0 0px 0 #0a2444; }
+
+        .option-row { margin-bottom: 10px; font-size: 14px; display: flex; align-items: center; font-weight: bold; color: #ccc;}
+        .option-row input { margin-right: 8px; width: 16px; height: 16px; accent-color: var(--accent-pink); }
+
+        #drawn-container {
+            flex: 1;
+            border: 2px dashed var(--accent-blue);
+            border-radius: 12px;
+            background: rgba(0,0,0,0.3);
+            padding: 10px;
+            overflow-y: auto;
+            max-height: 150px;
+        }
+        #drawnList { padding-left: 20px; margin: 0; color: #e0e0e0; }
+        #drawnList li { margin-bottom: 4px; font-weight: bold; }
+
+        /* 右側遊戲區 */
+        #game-container {
+            flex: 1;
+            position: relative;
+            background: radial-gradient(circle at center, #1a1a2e 0%, #0f0f1a 100%);
+            overflow: hidden;
+            width: 100%;
+        }
+
+        canvas { display: block; width: 100%; height: 100%; outline: none; }
+
+        #instructions {
+            position: absolute;
+            top: 20px; left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px 25px;
+            border-radius: 30px;
+            pointer-events: none;
+            font-weight: bold;
+            color: var(--accent-pink);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+            border: 1px solid var(--accent-pink);
+            z-index: 5;
+            white-space: nowrap;
+        }
+
+        /* 虛擬搖桿 (移動端) */
+        #mobile-controls {
+            position: absolute;
+            bottom: 30px;
+            left: 15px;
+            right: 15px;
+            display: none;
+            justify-content: space-between;
+            align-items: flex-end;
+            z-index: 10;
+            pointer-events: none;
+        }
+        
+        .d-pad {
+            position: relative;
+            width: 150px;
+            height: 150px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 50%;
+            pointer-events: auto;
+            border: 3px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+        .d-btn {
+            position: absolute;
+            width: 46px; height: 46px;
+            background: var(--accent-blue);
+            border-radius: 50%;
+            box-shadow: 0 4px 0 #0a2444;
+            display: flex; justify-content: center; align-items: center;
+            color: white; font-weight: bold; font-size: 22px;
+            user-select: none;
+            cursor: pointer;
+        }
+        .d-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #0a2444; background: #164a8a; }
+        .d-up { top: 5px; left: 48px; }
+        .d-down { bottom: 5px; left: 48px; }
+        .d-left { top: 48px; left: 5px; }
+        .d-right { top: 48px; right: 5px; }
+
+        .action-btn {
+            width: 90px; height: 90px;
+            background: var(--accent-pink);
+            border-radius: 50%;
+            pointer-events: auto;
+            border: 3px solid rgba(255,255,255,0.5);
+            box-shadow: 0 6px 0 var(--accent-dark-pink);
+            display: flex; justify-content: center; align-items: center;
+            color: white; font-weight: bold; font-size: 24px;
+            user-select: none;
+            cursor: pointer;
+            margin-bottom: 10px;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+        }
+        .action-btn:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--accent-dark-pink); background: var(--accent-dark-pink); }
+
+        /* 彈出視窗 (大魔王風格) */
+        #resultPopup {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%) scale(0.8);
+            background: rgba(15, 15, 26, 0.95);
+            border: 4px solid var(--accent-pink);
+            border-radius: 20px;
+            padding: 30px 40px;
+            text-align: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 100;
+            box-shadow: 0 0 50px rgba(233, 69, 96, 0.4);
+            min-width: 250px;
+        }
+        #resultPopup.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        #resultPopup p { margin: 0; font-size: 20px; color: var(--accent-yellow); font-weight: bold; text-shadow: 1px 1px 2px #000; }
+        #resultPopup h1 { margin: 15px 0 5px; font-size: 42px; color: #fff; text-shadow: 0 0 10px var(--accent-pink); }
+
+        /* 手機版 RWD 排版切換 */
+        @media (max-width: 768px) {
+            #mobileUiToggle { display: block; }
+            #instructions { display: none; } 
+            #mobile-controls { display: flex; }
+            
+            #ui-panel {
+                position: absolute;
+                top: 0; left: 0;
+                width: 100%; 
+                height: 100dvh;
+                transform: translateX(-100%);
+                border-right: none;
+                padding-top: 70px; 
+            }
+            #ui-panel.open { transform: translateX(0); }
+            textarea { min-height: 120px; }
+            
+            #resultPopup h1 { font-size: 32px; }
+            #resultPopup { padding: 20px 30px; width: 80%; box-sizing: border-box; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <button id="mobileUiToggle">⚙️ 設定與名單</button>
+
+    <div id="ui-panel">
+        <h2>🎯 魔王の神祕氣球</h2>
+        
+        <button class="btn btn-music" id="musicBtn">🎵 播放背景音樂</button>
+
+        <textarea id="nameInput">
+勇者貓貓
+水豚老師
+粉紅獨角獸
+小火龍
+史萊姆
+布丁狗
+酷洛米
+皮卡丘
+伊布
+胖丁
+卡比獸
+可達鴨
+波加曼
+夢幻
+吉伊卡哇
+小八
+兔兔
+栗子頭
+飛天小女警</textarea>
+        
+        <div class="option-row">
+            <input type="checkbox" id="removeOption" checked>
+            <label for="removeOption">擊破後不再重生</label>
+        </div>
+
+        <button class="btn" id="updateBtn">✨ 重新召喚神秘氣球</button>
+        
+        <div style="margin-top:10px; font-weight:bold; color: var(--accent-pink);">📜 已被欽點的勇者：</div>
+        <div id="drawn-container">
+            <ul id="drawnList"></ul>
+        </div>
+        <button class="btn btn-clear" style="margin-top:10px;" id="clearBtn">🗑️ 淨空魔法名冊</button>
+    </div>
+
+    <div id="game-container">
+        <div id="instructions">⌨️ WASD/方向鍵：移動準星 | 空白鍵：射擊</div>
+        
+        <div id="mobile-controls">
+            <div class="d-pad">
+                <div class="d-btn d-up" id="btn-up">↑</div>
+                <div class="d-btn d-left" id="btn-left">←</div>
+                <div class="d-btn d-right" id="btn-right">→</div>
+                <div class="d-btn d-down" id="btn-down">↓</div>
+            </div>
+            <div class="action-btn" id="btn-grab">射出!</div>
+        </div>
+
+        <div id="resultPopup">
+            <p>【恭喜你，被中級大魔王欽點了】</p>
+            <h1 id="winnerName">???</h1>
+        </div>
+    </div>
+</div>
+
+<audio id="bgmAudio" loop>
+    <source src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_1ab2096739.mp3?filename=adventure-game-music-113115.mp3" type="audio/mpeg">
+</audio>
+
+<script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+        }
+    }
+</script>
+
+<script type="module">
+    import * as THREE from 'three';
+
+    // === 全域變數 ===
+    let scene, camera, renderer;
+    let balloons = []; // 氣球陣列
+    let dartGroup; // 飛鏢
+    let crosshair; // 準星
+    let candies = []; 
+    
+    // 遊戲狀態
+    const STATE = { IDLE: 0, FLYING: 1, RESULT: 2 };
+    let gameState = STATE.IDLE;
+    
+    // 空間邊界設定 (氣球亂飛的範圍)
+    const BOUNDS = {
+        minX: -12, maxX: 12,
+        minY: 2, maxY: 16,
+        minZ: -12, maxZ: -6
+    };
+    
+    const DART_START_Z = 6; 
+    const DART_START_Y = 2;
+    
+    // 準星位置
+    let crosshairX = 0, crosshairY = 8;
+    const LIMIT_X = 14, LIMIT_Y_MAX = 18, LIMIT_Y_MIN = 1;
+
+    let targetBalloon = null;
+
+    const keys = { up: false, down: false, left: false, right: false };
+
+    // --- UI 與音樂 ---
+    const mobileUiToggle = document.getElementById('mobileUiToggle');
+    const uiPanel = document.getElementById('ui-panel');
+    mobileUiToggle.addEventListener('click', () => {
+        uiPanel.classList.toggle('open');
+        if(uiPanel.classList.contains('open')) {
+            mobileUiToggle.textContent = '❌ 關閉名單';
+            mobileUiToggle.style.background = 'var(--accent-pink)';
+            mobileUiToggle.style.color = '#FFF';
+        } else {
+            mobileUiToggle.textContent = '⚙️ 設定與名單';
+            mobileUiToggle.style.background = 'rgba(26, 26, 46, 0.9)';
+            mobileUiToggle.style.color = 'var(--accent-pink)';
+        }
+    });
+
+    const bgmAudio = document.getElementById('bgmAudio');
+    bgmAudio.volume = 0.5; 
+    const musicBtn = document.getElementById('musicBtn');
+    let isMusicPlaying = false;
+
+    musicBtn.addEventListener('click', () => {
+        if (isMusicPlaying) {
+            bgmAudio.pause();
+            musicBtn.textContent = "🎵 播放背景音樂";
+            musicBtn.style.background = "var(--accent-yellow)";
+        } else {
+            bgmAudio.play().catch(e => console.log("播放被阻擋", e));
+            musicBtn.textContent = "🔇 暫停背景音樂";
+            musicBtn.style.background = "#27AE60"; 
+        }
+        isMusicPlaying = !isMusicPlaying;
+    });
+
+    // === 遊戲初始化 ===
+    function init() {
+        scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x0f0f1a, 0.025);
+
+        const container = document.getElementById('game-container');
+        camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+        camera.position.set(0, 8, 14);
+        
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(container.clientWidth, container.clientHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.appendChild(renderer.domElement);
+
+        // 燈光 (營造神秘感)
+        const ambient = new THREE.AmbientLight(0xffffff, 0.4);
+        scene.add(ambient);
+        
+        const spotLight = new THREE.SpotLight(0xe94560, 1.2); // 帶點紅色的主聚光燈
+        spotLight.position.set(0, 20, 10);
+        spotLight.angle = Math.PI / 3;
+        spotLight.penumbra = 0.8;
+        spotLight.castShadow = true;
+        scene.add(spotLight);
+
+        const blueLight = new THREE.PointLight(0x3498db, 0.8);
+        blueLight.position.set(-10, 5, 0);
+        scene.add(blueLight);
+
+        createEnvironment();
+        createDart();
+        createCrosshair();
+        
+        window.addEventListener('resize', onWindowResize);
+        document.addEventListener('keydown', (e) => handleKey(e, true));
+        document.addEventListener('keyup', (e) => handleKey(e, false));
+        
+        document.getElementById('updateBtn').addEventListener('click', updateBalloons);
+        document.getElementById('clearBtn').addEventListener('click', () => {
+            document.getElementById('drawnList').innerHTML = '';
+        });
+
+        bindTouchControls();
+        onWindowResize(); 
+        updateBalloons();
+        
+        animate();
+    }
+
+    function createEnvironment() {
+        const floorGeo = new THREE.PlaneGeometry(80, 80);
+        const floorMat = new THREE.MeshStandardMaterial({ color: 0x0a0a12, roughness: 0.9 });
+        const floor = new THREE.Mesh(floorGeo, floorMat);
+        floor.rotation.x = -Math.PI / 2;
+        floor.position.y = 0;
+        floor.receiveShadow = true;
+        scene.add(floor);
+    }
+
+    function createDart() {
+        dartGroup = new THREE.Group();
+        
+        const tipGeo = new THREE.ConeGeometry(0.05, 0.4, 8);
+        const tipMat = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.8, roughness: 0.2 });
+        const tip = new THREE.Mesh(tipGeo, tipMat);
+        tip.position.z = -0.6;
+        tip.rotation.x = -Math.PI / 2;
+        
+        const bodyGeo = new THREE.CylinderGeometry(0.1, 0.05, 0.8, 16);
+        const bodyMat = new THREE.MeshStandardMaterial({ color: 0xe94560, metalness: 0.3, roughness: 0.4 });
+        const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
+        bodyMesh.rotation.x = -Math.PI / 2;
+
+        const flightGeo = new THREE.PlaneGeometry(0.4, 0.4);
+        const flightMat = new THREE.MeshStandardMaterial({ color: 0xf9a03f, side: THREE.DoubleSide });
+        const flight1 = new THREE.Mesh(flightGeo, flightMat);
+        flight1.position.z = 0.4;
+        flight1.rotation.y = Math.PI / 2;
+        const flight2 = new THREE.Mesh(flightGeo, flightMat);
+        flight2.position.z = 0.4;
+        flight2.rotation.x = Math.PI / 2;
+
+        dartGroup.add(tip, bodyMesh, flight1, flight2);
+        dartGroup.position.set(0, DART_START_Y, DART_START_Z);
+        scene.add(dartGroup);
+    }
+
+    function createCrosshair() {
+        const ringGeo = new THREE.RingGeometry(0.4, 0.5, 32);
+        const ringMat = new THREE.MeshBasicMaterial({ color: 0x00ffcc, side: THREE.DoubleSide, transparent: true, opacity: 0.8 });
+        crosshair = new THREE.Mesh(ringGeo, ringMat);
+        crosshair.position.set(crosshairX, crosshairY, BOUNDS.maxZ + 0.5); // 畫在氣球前面一點
+        scene.add(crosshair);
+
+        const lineGeo = new THREE.PlaneGeometry(0.08, 0.3);
+        const top = new THREE.Mesh(lineGeo, ringMat); top.position.y = 0.6;
+        const bottom = new THREE.Mesh(lineGeo, ringMat); bottom.position.y = -0.6;
+        const left = new THREE.Mesh(lineGeo, ringMat); left.position.x = -0.6; left.rotation.z = Math.PI/2;
+        const right = new THREE.Mesh(lineGeo, ringMat); right.position.x = 0.6; right.rotation.z = Math.PI/2;
+        
+        crosshair.add(top, bottom, left, right);
+        
+        // 中心紅點
+        const dotGeo = new THREE.CircleGeometry(0.05, 16);
+        const dotMat = new THREE.MeshBasicMaterial({ color: 0xff0000 });
+        const dot = new THREE.Mesh(dotGeo, dotMat);
+        crosshair.add(dot);
+    }
+
+    // --- 生成神秘氣球 (無名字，隨機顏色) ---
+    function createBalloon(name) {
+        // 多種鮮豔的神祕顏色
+        const colors = [0xFF595E, 0x36D1DC, 0xFFD166, 0x06D6A0, 0x833AB4, 0xFC466B];
+        const color = colors[Math.floor(Math.random() * colors.length)];
+        
+        const radius = 1.0; 
+        const geometry = new THREE.SphereGeometry(radius, 24, 24);
+        const material = new THREE.MeshStandardMaterial({ 
+            color: color, 
+            roughness: 0.2, 
+            metalness: 0.3,
+            transparent: true,
+            opacity: 0.95
+        });
+        
+        const mesh = new THREE.Mesh(geometry, material);
+        mesh.scale.set(1, 1.2, 1); 
+        mesh.castShadow = true;
+        
+        const stringGeo = new THREE.CylinderGeometry(0.02, 0.01, 1.5);
+        const stringMat = new THREE.MeshBasicMaterial({ color: 0x555555 });
+        const string = new THREE.Mesh(stringGeo, stringMat);
+        string.position.y = -1.5;
+        mesh.add(string);
+
+        // 在給定範圍內隨機生成位置
+        const x = BOUNDS.minX + Math.random() * (BOUNDS.maxX - BOUNDS.minX);
+        const y = BOUNDS.minY + Math.random() * (BOUNDS.maxY - BOUNDS.minY);
+        const z = BOUNDS.minZ + Math.random() * (BOUNDS.maxZ - BOUNDS.minZ);
+        
+        mesh.position.set(x, y, z);
+        scene.add(mesh);
+        
+        balloons.push({
+            mesh: mesh,
+            name: name,
+            isPopped: false,
+            // 給予頑皮的隨機移動速度
+            vx: (Math.random() - 0.5) * 0.1,
+            vy: (Math.random() - 0.5) * 0.1,
+            vz: (Math.random() - 0.5) * 0.1,
+            color: color // 紀錄顏色給爆破粒子用
+        });
+    }
+
+    function updateBalloons() {
+        if (gameState === STATE.FLYING) return;
+
+        balloons.forEach(b => { scene.remove(b.mesh); });
+        balloons = [];
+
+        const names = document.getElementById('nameInput').value.split('\n').filter(n => n.trim() !== "");
+        names.forEach(name => {
+            createBalloon(name.trim());
+        });
+
+        resetDart();
+    }
+
+    function handleKey(e, isDown) {
+        if (e.code === 'KeyW' || e.code === 'ArrowUp') keys.up = isDown;
+        if (e.code === 'KeyS' || e.code === 'ArrowDown') keys.down = isDown;
+        if (e.code === 'KeyA' || e.code === 'ArrowLeft') keys.left = isDown;
+        if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.right = isDown;
+        if (isDown && e.code === 'Space') { triggerShoot(); }
+    }
+
+    function bindTouchControls() {
+        const bindBtn = (id, keyName) => {
+            const btn = document.getElementById(id);
+            const triggerOn = (e) => { e.preventDefault(); keys[keyName] = true; };
+            const triggerOff = (e) => { e.preventDefault(); keys[keyName] = false; };
+            btn.addEventListener('touchstart', triggerOn, {passive: false});
+            btn.addEventListener('touchend', triggerOff, {passive: false});
+            btn.addEventListener('mousedown', triggerOn);
+            btn.addEventListener('mouseup', triggerOff);
+            btn.addEventListener('mouseleave', triggerOff);
+        };
+        bindBtn('btn-up', 'up'); bindBtn('btn-down', 'down');
+        bindBtn('btn-left', 'left'); bindBtn('btn-right', 'right');
+
+        const grabBtn = document.getElementById('btn-grab');
+        const triggerShootAction = (e) => { e.preventDefault(); triggerShoot(); };
+        grabBtn.addEventListener('touchstart', triggerShootAction, {passive: false});
+        grabBtn.addEventListener('mousedown', triggerShootAction);
+    }
+
+    function triggerShoot() {
+        if (gameState === STATE.IDLE) { 
+            gameState = STATE.FLYING; 
+            // 讓飛鏢指向準星當前所在的 3D 空間點
+            dartGroup.lookAt(crosshairX, crosshairY, BOUNDS.minZ);
+        }
+    }
+
+    function resetDart() {
+        dartGroup.position.set(0, DART_START_Y, DART_START_Z);
+        dartGroup.rotation.set(0, 0, 0); 
+        targetBalloon = null;
+        gameState = STATE.IDLE;
+    }
+
+    function spawnCandies(x, y, z, colorCode) {
+        const geoBox = new THREE.BoxGeometry(0.3, 0.3, 0.3);
+        const geoSphere = new THREE.SphereGeometry(0.2, 8, 8);
+
+        for(let i=0; i<35; i++) {
+            // 混搭氣球原本的顏色跟白色光點
+            const c = Math.random() > 0.2 ? colorCode : 0xffffff;
+            const mat = new THREE.MeshBasicMaterial({ color: c });
+            const mesh = new THREE.Mesh(Math.random() > 0.5 ? geoBox : geoSphere, mat);
+
+            mesh.position.set(x, y, z);
+            mesh.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, 0);
+            
+            // 四散爆破
+            mesh.userData = {
+                vy: (Math.random() - 0.1) * 0.5,
+                vx: (Math.random() - 0.5) * 0.8,
+                vz: (Math.random() - 0.5) * 0.8,
+                rx: (Math.random() - 0.5) * 0.3,
+                ry: (Math.random() - 0.5) * 0.3
+            };
+            
+            scene.add(mesh);
+            candies.push(mesh);
+        }
+    }
+
+    function updateCandies() {
+        for(let i = candies.length - 1; i >= 0; i--) {
+            let c = candies[i];
+            c.position.y += c.userData.vy;
+            c.position.x += c.userData.vx;
+            c.position.z += c.userData.vz;
+            c.userData.vy -= 0.015; // 重力
+
+            c.rotation.x += c.userData.rx;
+            c.rotation.y += c.userData.ry;
+
+            if(c.position.y < -2) {
+                scene.remove(c);
+                c.geometry.dispose();
+                c.material.dispose();
+                candies.splice(i, 1);
+            }
+        }
+    }
+
+    // --- 遊戲核心邏輯 ---
+    function updateGame() {
+        // 1. 氣球「頑皮」的亂飛邏輯
+        balloons.forEach(b => {
+            if(!b.isPopped) {
+                // 不斷加入隨機微小向量，產生布朗運動(亂竄)的感覺
+                b.vx += (Math.random() - 0.5) * 0.01;
+                b.vy += (Math.random() - 0.5) * 0.01;
+                b.vz += (Math.random() - 0.5) * 0.01;
+
+                // 限制最高速度
+                const speedLimit = 0.08;
+                b.vx = Math.max(-speedLimit, Math.min(speedLimit, b.vx));
+                b.vy = Math.max(-speedLimit, Math.min(speedLimit, b.vy));
+                b.vz = Math.max(-speedLimit, Math.min(speedLimit, b.vz));
+
+                b.mesh.position.x += b.vx;
+                b.mesh.position.y += b.vy;
+                b.mesh.position.z += b.vz;
+
+                // 碰到隱形牆壁就反彈
+                if(b.mesh.position.x > BOUNDS.maxX || b.mesh.position.x < BOUNDS.minX) b.vx *= -1;
+                if(b.mesh.position.y > BOUNDS.maxY || b.mesh.position.y < BOUNDS.minY) b.vy *= -1;
+                if(b.mesh.position.z > BOUNDS.maxZ || b.mesh.position.z < BOUNDS.minZ) b.vz *= -1;
+            }
+        });
+
+        // 2. 移動準星
+        const aimSpeed = 0.3;
+        if (gameState === STATE.IDLE) {
+            if (keys.up) crosshairY += aimSpeed;
+            if (keys.down) crosshairY -= aimSpeed;
+            if (keys.left) crosshairX -= aimSpeed;
+            if (keys.right) crosshairX += aimSpeed;
+
+            crosshairX = Math.max(-LIMIT_X, Math.min(LIMIT_X, crosshairX));
+            crosshairY = Math.max(LIMIT_Y_MIN, Math.min(LIMIT_Y_MAX, crosshairY));
+
+            crosshair.position.x = crosshairX;
+            crosshair.position.y = crosshairY;
+            
+            // 飛鏢跟隨準星方向
+            dartGroup.lookAt(crosshairX, crosshairY, BOUNDS.minZ);
+            
+            // 讓準星緩慢旋轉增加科技感
+            crosshair.rotation.z += 0.02;
+        }
+
+        // 3. 飛鏢飛行邏輯
+        if (gameState === STATE.FLYING) {
+            const flySpeed = 1.5; 
+            
+            // 飛鏢朝瞄準的深處前進
+            const direction = new THREE.Vector3(crosshairX, crosshairY, BOUNDS.minZ - 5).sub(dartGroup.position).normalize();
+            dartGroup.position.add(direction.multiplyScalar(flySpeed));
+
+            // 當飛鏢進入氣球活動區域時開始判定碰撞
+            if (dartGroup.position.z <= BOUNDS.maxZ && dartGroup.position.z >= BOUNDS.minZ - 2) {
+                let hit = false;
+                const hitRadius = 1.5; // 給予稍微寬鬆的判定範圍，彌補亂飛的難度
+
+                for(let i=0; i<balloons.length; i++) {
+                    const b = balloons[i];
+                    if(b.isPopped) continue;
+
+                    if (dartGroup.position.distanceTo(b.mesh.position) < hitRadius) {
+                        hit = true;
+                        targetBalloon = b;
+                        b.isPopped = true;
+                        b.mesh.visible = false; 
+                        spawnCandies(b.mesh.position.x, b.mesh.position.y, b.mesh.position.z, b.color); 
+                        break;
+                    }
+                }
+
+                if (hit) {
+                    gameState = STATE.RESULT;
+                    showResult(targetBalloon);
+                }
+            }
+            
+            // 如果飛過頭都沒射中
+            if (dartGroup.position.z < BOUNDS.minZ - 5 && gameState === STATE.FLYING) {
+                gameState = STATE.RESULT;
+                setTimeout(resetDart, 500); // 很快就重生讓你繼續射
+            }
+        }
+    }
+
+    function showResult(balloonData) {
+        const name = balloonData.name;
+        
+        const list = document.getElementById('drawnList');
+        const li = document.createElement('li');
+        li.textContent = `🎯 ${name}`;
+        list.appendChild(li);
+        
+        const container = document.getElementById('drawn-container');
+        container.scrollTop = container.scrollHeight;
+
+        const popup = document.getElementById('resultPopup');
+        const winnerName = document.getElementById('winnerName');
+        winnerName.textContent = name;
+        popup.classList.add('show');
+        
+        setTimeout(() => { 
+            popup.classList.remove('show'); 
+            
+            if (!document.getElementById('removeOption').checked) {
+                // 如果不要移除，1.5 秒後從畫面下方飄回重生
+                setTimeout(() => {
+                    balloonData.isPopped = false;
+                    balloonData.mesh.visible = true;
+                    balloonData.mesh.position.y = BOUNDS.minY - 5;
+                    balloonData.vy = 0.2; // 給個向上的推力
+                }, 500);
+            }
+            resetDart();
+        }, 3000);
+    }
+
+    function onWindowResize() {
+        const container = document.getElementById('game-container');
+        const w = container.clientWidth;
+        const h = container.clientHeight;
+        camera.aspect = w / h;
+        
+        if (w < h) {
+            camera.position.set(0, 8, 22); 
+        } else {
+            camera.position.set(0, 8, 14);
+        }
+        camera.lookAt(0, 8, 0); 
+        
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+    }
+
+    function animate() {
+        requestAnimationFrame(animate);
+        updateGame();
+        updateCandies(); 
+        renderer.render(scene, camera);
+    }
+
+    init();
+</script>
+</body>
+</html>
